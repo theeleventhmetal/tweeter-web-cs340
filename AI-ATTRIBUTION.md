@@ -12,6 +12,11 @@ One entry per task where an AI agent wrote or modified files. See `AGENTS.md` fo
 - Task: Milestone 4B infra: add the two SQS queues the async feed fan-out pipeline needs - `StatusUpdateQueue` (queue 1, "new status posted", consumed by the not-yet-added FanoutFunction) and `FeedUpdateQueue` (queue 2, "write this batch of <=25 followers' feeds", consumed by the not-yet-added FeedWriterFunction) - each with its own dead-letter queue (`StatusUpdateDLQ`/`FeedUpdateDLQ`) and a `RedrivePolicy` (maxReceiveCount 3) so a poison message surfaces in the DLQ instead of retrying forever. VisibilityTimeout is set to 6x each queue's future consumer Lambda's Timeout (360s and 180s respectively), per AWS's standard SQS-Lambda sizing guidance, even though neither consumer Lambda exists yet. No Lambdas wired to either queue yet.
 - Review: TODO
 
+## 2026-12-08: tweeter-server/template.yaml
+- Tool: Claude Code (Sonnet 5)
+- Task: Milestone 4B infra: switch FeedTable from PAY_PER_REQUEST to PROVISIONED with a fixed WriteCapacityUnits of 100 (no autoscaling) and ReadCapacityUnits of 25, per the spec's hard requirement that the feed table use no more than 100 WCU. Fixed provisioned capacity is the only way to make that a structural guarantee, since on-demand billing has no user-settable ceiling. No other tables changed - Users/Follows/Sessions/Story stay PAY_PER_REQUEST since there's no WCU cap requirement on them.
+- Review: TODO
+
 ## 2026-11-24: tweeter-web/test/network/ServerFacade.test.ts
 - Tool: Claude Code (Sonnet 5)
 - Task: Fix two bugs the user hit running the rewritten integration tests for real. (1) "follows a user..." passed followeeUser (a User class instance returned by register()) directly as selectedUser/targetUser where a plain UserDto is required; JSON.stringify serializes a class instance's private fields (_firstName, _alias, etc.) rather than the getter names, so the server reconstructed a User with alias: undefined, and DynamoDB's GetCommand rejected the resulting Key with "provided key element does not match the schema" - fixed by calling .toDto() on followeeUser before using it in any request. (2) That same test then hit Jest's default 5s timeout since it makes 6 sequential live-API round trips including several cold Lambda starts - bumped its own timeout to 20s rather than the whole suite's.

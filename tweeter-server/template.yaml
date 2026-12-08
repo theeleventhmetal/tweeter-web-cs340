@@ -446,10 +446,18 @@ Resources:
   # Each user's pre-computed feed (posts from people they follow). Same
   # denormalized StatusDto shape as Story - populated by fan-out-on-write
   # from postStatus, not assembled at read time, per the spec's requirement.
+  # Milestone 4B requires this table capped at <=100 WCU, which is only a
+  # structural guarantee under PROVISIONED billing (PAY_PER_REQUEST has no
+  # user-settable ceiling) - fixed at exactly 100 WCU, no autoscaling, so it
+  # can never exceed the cap. 25 RCU is comfortable headroom for
+  # GetFeedFunction's paged, <1s-budget reads without idle over-provisioning.
   FeedTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 25
+        WriteCapacityUnits: 100
       AttributeDefinitions:
         - AttributeName: alias
           AttributeType: S
