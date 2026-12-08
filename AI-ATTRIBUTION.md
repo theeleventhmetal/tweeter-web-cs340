@@ -2,6 +2,11 @@
 
 One entry per task where an AI agent wrote or modified files. See `AGENTS.md` for the format and process.
 
+## 2026-12-08: tweeter-server/package.json, package-lock.json
+- Tool: Claude Code (Sonnet 5)
+- Task: Milestone 4B setup: add the npm dependencies the async SQS fan-out and test-data seed script need - `@aws-sdk/client-sqs` (runtime, for publishing to/consuming from the two new SQS queues) and `ts-node` (devDependency, only used to run the upcoming one-off `seed-test-data.ts` script). Confirmed with the user first since AGENTS.md says not to add dependencies without asking.
+- Review: TODO
+
 ## 2026-11-24: tweeter-web/test/network/ServerFacade.test.ts
 - Tool: Claude Code (Sonnet 5)
 - Task: Fix two bugs the user hit running the rewritten integration tests for real. (1) "follows a user..." passed followeeUser (a User class instance returned by register()) directly as selectedUser/targetUser where a plain UserDto is required; JSON.stringify serializes a class instance's private fields (_firstName, _alias, etc.) rather than the getter names, so the server reconstructed a User with alias: undefined, and DynamoDB's GetCommand rejected the resulting Key with "provided key element does not match the schema" - fixed by calling .toDto() on followeeUser before using it in any request. (2) That same test then hit Jest's default 5s timeout since it makes 6 sequential live-API round trips including several cold Lambda starts - bumped its own timeout to 20s rather than the whole suite's.
