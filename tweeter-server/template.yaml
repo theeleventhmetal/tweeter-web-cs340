@@ -343,6 +343,34 @@ Resources:
   # Events: Api entry pointing at TweeterApi, as each Milestone 3 task is
   # completed.
 
+  # Milestone 4B: consumes queue 1, pages the author's full follower list
+  # (could be 10K+), and republishes it in <=25-alias batches to queue 2.
+  # No SessionsTable access needed - this isn't an authenticated API
+  # endpoint, it only runs off an already-validated postStatus call.
+  # Timeout 60s covers paging ~10K followers plus ~40 SendMessageBatch
+  # calls (400 batches / 10 messages per call).
+  FanoutFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist-lambdas/FanoutFunction
+      Handler: index.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          FOLLOWS_TABLE_NAME: !Ref FollowsTable
+          FEED_UPDATE_QUEUE_URL: !Ref FeedUpdateQueue
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FollowsTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt FeedUpdateQueue.QueueName
+      Events:
+        StatusUpdateQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt StatusUpdateQueue.Arn
+            BatchSize: 10
+
   # Milestone 4B async feed fan-out, queue 1: PostStatusFunction publishes
   # one "new status posted" message here per post; FanoutFunction consumes
   # it. VisibilityTimeout is 6x FanoutFunction's own paging-plus-enqueue
