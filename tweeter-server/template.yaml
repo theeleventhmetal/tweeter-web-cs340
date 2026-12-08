@@ -339,6 +339,37 @@ Resources:
   # Events: Api entry pointing at TweeterApi, as each Milestone 3 task is
   # completed.
 
+  # Milestone 4B async feed fan-out, queue 1: PostStatusFunction publishes
+  # one "new status posted" message here per post; FanoutFunction consumes
+  # it. VisibilityTimeout is 6x FanoutFunction's own paging-plus-enqueue
+  # Timeout (60s), per AWS's standard SQS-Lambda sizing guidance, so a
+  # message isn't considered abandoned and redelivered mid-processing.
+  StatusUpdateDLQ:
+    Type: AWS::SQS::Queue
+
+  StatusUpdateQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 360
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt StatusUpdateDLQ.Arn
+        maxReceiveCount: 3
+
+  # Milestone 4B async feed fan-out, queue 2: FanoutFunction publishes one
+  # "write this batch of <=25 followers' feeds" message here per chunk;
+  # FeedWriterFunction consumes it. VisibilityTimeout is 6x
+  # FeedWriterFunction's own 30s Timeout (180s).
+  FeedUpdateDLQ:
+    Type: AWS::SQS::Queue
+
+  FeedUpdateQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FeedUpdateDLQ.Arn
+        maxReceiveCount: 3
+
   # DynamoDB tables and the S3 bucket are added here one at a time, each
   # paired with the DAO(s) and Lambda Policies/Environment entries that use
   # it, as each Milestone 4A task is completed. PAY_PER_REQUEST billing mode
