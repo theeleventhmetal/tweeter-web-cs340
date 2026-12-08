@@ -308,25 +308,29 @@ Resources:
             Path: /story
             Method: post
 
+  # Milestone 4B: only writes the author's own Story synchronously, then
+  # publishes to StatusUpdateQueue and returns - no longer touches
+  # Follows/Feed directly (that moved to FanoutFunction/FeedWriterFunction),
+  # so this function's Policies/Environment shrank accordingly. Timeout
+  # lowered from the 10s Globals default since it now does one DynamoDB put
+  # and one tiny SQS send - fail fast rather than eat into the <1s budget.
   PostStatusFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: dist-lambdas/PostStatusFunction
       Handler: index.handler
+      Timeout: 5
       Environment:
         Variables:
-          FOLLOWS_TABLE_NAME: !Ref FollowsTable
           STORY_TABLE_NAME: !Ref StoryTable
-          FEED_TABLE_NAME: !Ref FeedTable
+          STATUS_UPDATE_QUEUE_URL: !Ref StatusUpdateQueue
       Policies:
-        - DynamoDBCrudPolicy:
-            TableName: !Ref FollowsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref StoryTable
         - DynamoDBCrudPolicy:
-            TableName: !Ref FeedTable
-        - DynamoDBCrudPolicy:
             TableName: !Ref SessionsTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt StatusUpdateQueue.QueueName
       Events:
         PostStatusApi:
           Type: Api
