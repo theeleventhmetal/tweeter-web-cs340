@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "tsc",
-    "bundle": "node scripts/bundle.mjs"
+    "bundle": "node scripts/bundle.mjs",
+    "seed": "ts-node --transpile-only scripts/seed-test-data.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.624.0",
