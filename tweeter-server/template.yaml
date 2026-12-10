@@ -371,6 +371,36 @@ Resources:
             Queue: !GetAtt StatusUpdateQueue.Arn
             BatchSize: 10
 
+  # Milestone 4B: consumes queue 2, does the actual Feed-table
+  # BatchWriteItem fan-out via the existing FeedDao. MaximumConcurrency: 5
+  # bounds how many of these run at once - FeedTable is capped at 100 WCU,
+  # and letting SQS scale this function freely (it ramps aggressively) would
+  # mean dozens of concurrent BatchWriteItem calls all throttling each other
+  # instead of making forward progress. At 5 concurrent writers each able to
+  # push one 25-item batch roughly every 1-1.5s (with UnprocessedItems
+  # backoff - see DynamoFeedDao), 400 batches for a 10K-follower author
+  # lands close to the table's real ceiling without wasted retries.
+  FeedWriterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist-lambdas/FeedWriterFunction
+      Handler: index.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          FEED_TABLE_NAME: !Ref FeedTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FeedTable
+      Events:
+        FeedUpdateQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt FeedUpdateQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 5
+
   # Milestone 4B async feed fan-out, queue 1: PostStatusFunction publishes
   # one "new status posted" message here per post; FanoutFunction consumes
   # it. VisibilityTimeout is 6x FanoutFunction's own paging-plus-enqueue

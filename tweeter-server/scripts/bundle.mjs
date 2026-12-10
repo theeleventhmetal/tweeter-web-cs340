@@ -29,6 +29,7 @@ const functions = [
   { name: "GetStoryFunction", entry: "src/lambda/handler/GetStoryLambda.ts" },
   { name: "PostStatusFunction", entry: "src/lambda/handler/PostStatusLambda.ts" },
   { name: "FanoutFunction", entry: "src/lambda/handler/FanoutLambda.ts" },
+  { name: "FeedWriterFunction", entry: "src/lambda/handler/FeedWriterLambda.ts" },
 ];
 
 for (const fn of functions) {
